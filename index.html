@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cálculo Mental Progresivo - Resumen Final</title>
+<style>
+body{
+    font-family: Arial;
+    background:#111;
+    color:white;
+    text-align:center;
+}
+
+/* Cronómetro total */
+#globalTimer{
+    font-size:60px;
+    color:#00ffcc;
+    margin:20px;
+}
+
+/* Caja cronómetro pregunta */
+#questionBox{
+    font-size:50px;
+    padding:30px;
+    margin:auto;
+    width:200px;
+    border-radius:20px;
+    transition:0.2s;
+    background:green;
+    box-shadow:0 0 30px green,0 0 60px green;
+}
+
+/* Alarma roja */
+.redAlarm{
+    background:red;
+    box-shadow:0 0 40px red,0 0 80px red;
+    animation: alarmBlink 0.4s infinite;
+}
+
+@keyframes alarmBlink{
+    0%{transform:scale(1);}
+    50%{transform:scale(1.15);}
+    100%{transform:scale(1);}
+}
+
+#question{
+    font-size:55px;
+    margin:35px;
+}
+
+input{
+    font-size:30px;
+    padding:10px;
+    width:160px;
+    text-align:center;
+}
+</style>
+</head>
+<body>
+
+<h1>⚡ CÁLCULO MENTAL PROGRESIVO ⚡</h1>
+
+<div>Tiempo total restante</div>
+<div id="globalTimer">05:00</div>
+
+<div>Tiempo por pregunta</div>
+<div id="questionBox">
+<span id="questionTimer">10</span>
+</div>
+
+<div id="question">Pulsa empezar</div>
+
+<input id="answer" autocomplete="off">
+<br><br>
+<button onclick="startGame()">EMPEZAR</button>
+
+<div id="score"></div>
+
+<script>
+let totalTime=300; // 5 minutos en segundos
+let questionTime=10;
+let questionInterval;
+let tickInterval;
+let gameOver=false;
+
+let correctAnswer;
+let correct=0;
+let wrong=0;
+let questionCount=0;
+let maxQuestions=100;
+
+let difficulty=1;
+
+const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+
+/* sonido tic constante */
+function beep(freq,duration,vol=0.02){
+    let osc=audioCtx.createOscillator();
+    let gain=audioCtx.createGain();
+    osc.frequency.value=freq;
+    osc.type="square";
+    gain.gain.value=vol;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime+duration);
+}
+
+/* bocina error */
+function horn(){ beep(120,0.6,0.08); }
+
+/* tic constante */
+function startClockSound(){
+    clearInterval(tickInterval);
+    tickInterval=setInterval(()=>{ beep(900,0.03,0.015); },1000);
+}
+
+/* tic acelerado últimos 3 segundos */
+function speedClock(){
+    clearInterval(tickInterval);
+    tickInterval=setInterval(()=>{ beep(1000,0.03,0.02); },350);
+}
+
+/* generar números según dificultad */
+function randNum(){
+    return Math.floor(Math.random()*Math.min(900,difficulty*50))+10;
+}
+
+/* nueva pregunta */
+function newQuestion(){
+    if(gameOver) return;
+
+    if(questionCount>=maxQuestions){
+        endGame();
+        return;
+    }
+
+    questionCount++;
+
+    let a=randNum();
+    let b=randNum();
+
+    let ops=["+","-","×"];
+    let op=ops[Math.floor(Math.random()*ops.length)];
+
+    if(op==="+") correctAnswer=a+b;
+    if(op==="-") correctAnswer=a-b;
+    if(op==="×") correctAnswer=a*b;
+
+    document.getElementById("question").innerText=`${a} ${op} ${b}`;
+
+    questionTime=10;
+    document.getElementById("questionTimer").innerText=questionTime;
+
+    let box=document.getElementById("questionBox");
+    box.classList.remove("redAlarm");
+    box.style.background="green";
+    box.style.boxShadow="0 0 30px green,0 0 60px green";
+
+    startClockSound();
+
+    clearInterval(questionInterval);
+    questionInterval=setInterval(()=>{
+        questionTime--;
+        document.getElementById("questionTimer").innerText=questionTime;
+
+        if(questionTime<=3){
+            box.classList.add("redAlarm");
+            speedClock();
+        } else {
+            box.classList.remove("redAlarm");
+            box.style.background="green";
+            box.style.boxShadow="0 0 30px green,0 0 60px green";
+            startClockSound();
+        }
+
+        if(questionTime<=0){
+            wrong++;
+            increaseDifficulty();
+            horn();
+            newQuestion();
+        }
+    },1000);
+}
+
+/* comprobar respuesta */
+function checkAnswer(){
+    if(gameOver) return;
+    let val=Number(answer.value);
+    if(val===correctAnswer){
+        correct++;
+    } else {
+        wrong++;
+        horn();
+    }
+    answer.value="";
+    increaseDifficulty();
+    newQuestion();
+}
+
+/* aumentar dificultad progresivamente */
+function increaseDifficulty(){
+    difficulty+=0.2;
+}
+
+document.getElementById("answer")
+.addEventListener("keydown",e=>{
+    if(e.key==="Enter") checkAnswer();
+});
+
+/* iniciar juego */
+function startGame(){
+    gameOver=false;
+    audioCtx.resume();
+    newQuestion();
+
+    let globalInterval=setInterval(()=>{
+        if(gameOver) { clearInterval(globalInterval); return; }
+
+        if(totalTime>0){
+            totalTime--;
+        } else {
+            endGame();
+        }
+
+        let min=Math.floor(totalTime/60);
+        let sec=totalTime%60;
+        document.getElementById("globalTimer").innerText=
+        `${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+    },1000);
+}
+
+/* fin del juego */
+function endGame(){
+    gameOver=true;
+    clearInterval(questionInterval);
+    clearInterval(tickInterval);
+
+    document.getElementById("question").innerHTML="⏱️ FIN DEL JUEGO";
+    document.getElementById("questionBox").style.display="none";
+    document.getElementById("score").innerHTML=
+        `<h2>Resultados:</h2>
+         Total preguntas: ${questionCount}<br>
+         Correctas: ${correct}<br>
+         Fallos: ${wrong}`;
+}
+</script>
+
+</body>
+</html>
